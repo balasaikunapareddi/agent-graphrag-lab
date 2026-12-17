@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-graphrag-lab"
+version = "0.1.0"
+description = "GraphRAG agent lab that answers multi-hop questions spanning documents by combining TF-IDF chunk retrieval with knowledge-graph traversal and a shared context graph for researcher and analyst agents, benchmarked fairly against chunk-only RAG at the same document budget."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+llm = ["litellm"]
+
+[project.scripts]
+agent-graphrag-lab = "agent_graphrag_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
