@@ -20,10 +20,30 @@ shown. Pure Python, zero required dependencies, one command to run.
 ```bash
 git clone https://github.com/balasaikunapareddi/agent-graphrag-lab
 cd agent-graphrag-lab
-python3 examples/demo.py            # prompt + multi-hop answer + benchmark
+python3 examples/demo.py            # prompt + multi-hop answer + benchmarks
+python3 examples/ui.py              # UI: traditional vs GraphRAG side by side
 python3 examples/build_your_app.py  # build an app on your own documents
 python3 -m unittest discover -s tests -v
 ```
+
+**Test it yourself in the UI** — open http://127.0.0.1:8765 after
+`python3 examples/ui.py`. Pick any hard-set question and watch traditional
+RAG fill its 4-document budget with meeting notes, dashboards and FAQs
+while GraphRAG follows the relationship path to the answer, with
+citations, the evidence chain, and both system prompts visible on the page.
+
+![UI: traditional RAG vs GraphRAG side by side](assets/ui-screenshot.png)
+
+**Live model in the UI** (real LLM synthesis, nothing mocked):
+
+```bash
+pip install .[llm]
+GRAPHRAG_LIVE_LLM=1 GEMINI_API_KEY=... python3 examples/ui.py
+# or: GRAPHRAG_MODEL=openai/gpt-4o-mini OPENAI_API_KEY=... GRAPHRAG_LIVE_LLM=1 python3 examples/ui.py
+```
+
+Without a key the UI still runs fully offline and labels answers
+`offline-deterministic` — it never pretends to be a live model.
 
 ## First, the context (plain English)
 
@@ -46,7 +66,7 @@ Enterprise Discount Policy
 Strategic Account Exceptions   ← the document similarity search missed
 ```
 
-![Worked example: the evidence path](assets/worked-example.png)
+![Architecture](assets/architecture.png)
 
 ## Build an application on top of it
 
@@ -110,27 +130,48 @@ Set `GRAPHRAG_LIVE_LLM=1` with a provider key. Without it, answers are
 extractive and honestly labeled `offline-deterministic` — never presented
 as a live model.
 
-## Fair benchmark — honest numbers
+## Fair benchmark — honest numbers, including where similarity fails
 
-Same 20-document corpus (with vocabulary-sharing distractors), same TF-IDF
-scorer, same budget `k=4` documents for **both** methods. 6 multi-hop
-questions, 2 single-hop controls, 1 negative (answer not in corpus).
+Two sets, same TF-IDF scorer and same budget `k=4` documents for **both**
+methods in each. Reproduce: `python3 examples/demo.py benchmark`.
+
+**Standard set** (20 documents, mild distractors):
 
 | Question type | Chunk-only RAG | GraphRAG |
 |---|---|---|
-| Multi-hop answer found | 5/6 (0.833) | **6/6 (1.0)** |
+| Multi-hop answer found | 5/6 | **6/6** |
 | Multi-hop gold-document recall | 0.917 | **1.0** |
 | Single-hop answer found | 2/2 | 2/2 (graph adds nothing) |
 | Negative (not in corpus) | not found | not found |
 
-Read this honestly: chunk RAG is already strong — it gets 5 of 6 because
-the hop document often still ranks in the top 4. The graph's win is the
-remaining case (the pricing-exception question above), where the answer
-document shares too little vocabulary with the question, **plus** an
-explicit evidence path chunk retrieval cannot show. This is a
-20-document pilot measuring whether retrieved documents contain the
-answer — not a production benchmark, and not a comparison against
-agentic RAG. Reproduce it: `python3 examples/demo.py benchmark`.
+Chunk RAG is already strong here — the hop document usually still ranks
+in the top 4. So we built the set that actually breaks it:
+
+**Hard set — the vocabulary trap** (50 documents). Real document stores
+are full of meeting notes, dashboards, training pages and FAQs that
+*mention* a topic. Those share vocabulary with your question, so
+similarity search fills its whole budget with them. The answer document,
+written by another team in different words, is only reachable through a
+relationship. Eight such chains: discount exception, churn → renewal,
+outage → rewrite, audit → upgrade, ticket surge → rotation, crash →
+release, discharge → pharmacist callback, supplier → EV launch.
+
+![Eight hard cases: chunk missed, graph found](assets/worked-example.png)
+
+| Question type | Chunk-only RAG | GraphRAG |
+|---|---|---|
+| Multi-hop answer found | **0/8** | **8/8** |
+| Multi-hop gold-document recall | 0.0 | **1.0** |
+| Single-hop answer found | 2/2 | 2/2 (graph adds nothing) |
+| Negative (not in corpus) | not found | not found |
+
+Read this honestly: the hard set is a stress test of one specific,
+common failure mode — topical noise crowding out the answer document —
+not a production benchmark and not a comparison against agentic RAG
+(an agent that searches repeatedly still needs a way to discover the
+connection). The standard set above shows the milder everyday case.
+Both sets, the scorer, and the budget are in the repo so you can check
+the fairness yourself.
 
 ## When to use it — and when not to
 
@@ -170,9 +211,9 @@ src/agent_graphrag_lab/
   tools.py       typed tool definitions
   agent.py       researcher + analyst + shared context graph
   cli.py         demo CLI (shows the prompt)
-examples/        demo.py (one command) · build_your_app.py (your documents)
-tests/           19 unittest tests, no external dependencies
-assets/          concept + worked-example diagrams
+examples/        demo.py · ui.py (side-by-side UI) · build_your_app.py
+tests/           20 unittest tests, no external dependencies
+assets/          concept + worked-example + architecture diagrams, UI screenshot
 ```
 
 Why no framework: the graph, traversal, and fairness contract are the

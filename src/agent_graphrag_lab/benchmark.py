@@ -7,17 +7,19 @@ Single-hop and negative questions are included so the graph can also
 *not* help — those rows are reported, not hidden.
 """
 from __future__ import annotations
-from .corpus import DOCUMENTS, QUESTIONS
+from .corpus import DOCUMENTS, HARD_DOCUMENTS, HARD_QUESTIONS, QUESTIONS
 from .extraction import build_graph
 from .retrieval import GraphRetriever, TfidfIndex
 
 
-def run_benchmark(k: int = 4) -> dict:
-    docs = {d.doc_id: d for d in DOCUMENTS}
-    baseline = TfidfIndex(DOCUMENTS)
-    graph = GraphRetriever(DOCUMENTS, build_graph(DOCUMENTS))
+def run_benchmark(k: int = 4, documents=None, questions=None) -> dict:
+    documents = DOCUMENTS if documents is None else documents
+    questions = QUESTIONS if questions is None else questions
+    docs = {d.doc_id: d for d in documents}
+    baseline = TfidfIndex(documents)
+    graph = GraphRetriever(documents, build_graph(documents))
     rows = []
-    for q in QUESTIONS:
+    for q in questions:
         row = {"question": q["text"], "kind": q["kind"], "answer": q["answer"]}
         for name, result in (("chunk", baseline.search(q["text"], k=k)),
                              ("graph", graph.search(q["text"], k=k))):
@@ -58,3 +60,12 @@ def format_benchmark(result: dict) -> str:
                      f"graph answer_rate={a['graph']['answer_rate']} "
                      f"gold_recall={a['graph']['gold_recall']}")
     return "\n".join(lines)
+
+
+def run_hard_benchmark(k: int = 4) -> dict:
+    """Vocabulary-trap stress set: topical distractors fill the chunk
+    budget; the answer document shares almost no words with the question
+    and is reachable only through a relationship hop. Same scorer and
+    same k for both methods as the standard benchmark."""
+    return run_benchmark(k=k, documents=HARD_DOCUMENTS,
+                         questions=HARD_QUESTIONS)

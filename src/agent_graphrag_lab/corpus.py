@@ -92,3 +92,110 @@ QUESTIONS = [
     {"text": "Which vendor won the Quantum Computing Procurement?",
      "answer": "Quantum Computing Procurement", "gold": [], "kind": "negative"},
 ]
+
+# ---------------------------------------------------------------------------
+# Hard set: the vocabulary trap, at scale.
+#
+# Real workplaces are full of documents that *mention* a topic — meeting
+# notes, dashboards, training pages, FAQs. Those documents share vocabulary
+# with your question, so similarity search fills its budget with them. The
+# document that actually answers the question often uses different words
+# entirely, because it was written by a different team for a different
+# purpose. It is only reachable through a relationship.
+#
+# Each chain below: source -> bridge -> answer, plus four topical
+# distractor documents that mention the source and the question's topic
+# words but contain no answer. Same scorer, same k=4 budget for both
+# methods — the baseline is not weakened, the corpus is just honest about
+# how much topical noise real document stores contain.
+# ---------------------------------------------------------------------------
+
+_HARD_CHAINS = [
+    ("Pricing Experiment Results", "influenced", "Enterprise Discount Policy",
+     "approved", "Strategic Account Exceptions",
+     "A customer wants a deeper discount than the cap that followed the "
+     "Pricing Experiment Results. What path can they use?",
+     "customer deeper discount cap path approval pricing sales deal quote"),
+    ("Q3 Churn Study", "reported", "Slow Onboarding Delays",
+     "influenced", "Harbor Retail Renewal",
+     "Which account decision changed because of what the Q3 Churn Study "
+     "found about customers leaving?",
+     "account decision changed customers leaving churn retention meeting"),
+    ("Atlas Database Outage", "caused", "Checkout Failures",
+     "triggered", "Platform Rewrite Proposal",
+     "What engineering plan came out of the Atlas Database Outage and "
+     "the shopping disruption?",
+     "engineering plan shopping disruption outage database checkout incident"),
+    ("Vendor Security Audit", "blocked", "Northwind Integration Launch",
+     "depends on", "Identity Service Upgrade",
+     "What upgrade is needed before the partner launch that the Vendor "
+     "Security Audit stopped?",
+     "upgrade partner launch stopped audit security vendor integration"),
+    ("Support Ticket Surge", "led to", "Hiring Freeze Exception",
+     "funded", "Weekend Support Rotation",
+     "What staffing arrangement was paid for after the Support Ticket "
+     "Surge overwhelmed the help desk?",
+     "staffing arrangement paid help desk tickets support hiring queue"),
+    ("Mobile Crash Reports", "reported", "Battery Drain Bug",
+     "delayed", "Spring Release Train",
+     "What release slipped because of the phone problem in the Mobile "
+     "Crash Reports?",
+     "release slipped phone problem crash mobile app quality"),
+    ("Hospital Discharge Audit", "reported", "Medication Reconciliation Gap",
+     "triggered", "Pharmacist Callback Program",
+     "What patient safety program started because of the Hospital "
+     "Discharge Audit findings?",
+     "patient safety program discharge hospital audit findings care"),
+    ("Supplier Quality Inspection", "reported", "Component Tolerance Drift",
+     "delayed", "Electric Vehicle Launch",
+     "What product launch moved because of the factory issue in the "
+     "Supplier Quality Inspection?",
+     "product launch moved factory issue supplier quality inspection parts"),
+]
+
+_DISTRACTOR_TEMPLATES = [
+    "{a} was discussed in the weekly meeting. The team reviewed {kw} "
+    "and agreed to revisit the topic next quarter.",
+    "Dashboard summary: {a}. Charts track {kw} over time for managers "
+    "who want a quick status update.",
+    "Training notes mention {a} as background reading. New joiners "
+    "learn the vocabulary around {kw}.",
+    "Frequently asked questions about {a}: where to find the report, "
+    "who owns {kw}, and when the next review happens.",
+]
+
+
+def _build_hard_set():
+    docs, questions = [], []
+    for i, (a, r1, b, r2, c, q, kw) in enumerate(_HARD_CHAINS, start=1):
+        p = f"h{i}"
+        docs.append(Document(f"{p}a", "Source finding",
+                             f"{a} {r1} {b}. The finding was documented "
+                             "for the team."))
+        docs.append(Document(f"{p}b", "Decision log",
+                             f"{b} {r2} {c}. This was recorded in the "
+                             "decision log."))
+        for j, template in enumerate(_DISTRACTOR_TEMPLATES):
+            docs.append(Document(f"{p}x{j}", "Topical notes",
+                                 template.format(a=a, kw=kw)))
+        questions.append({"text": q, "answer": c,
+                          "gold": [f"{p}a", f"{p}b"], "kind": "multi"})
+    docs.append(Document("hs1", "Migration approach",
+                         "Aurora Migration Plan uses Blue Green Deployment. "
+                         "Traffic shifts gradually between environments."))
+    docs.append(Document("hs2", "Support schedule",
+                         "Weekend Support Rotation uses Follow Sun Schedule. "
+                         "Coverage passes between regions as the day ends."))
+    questions += [
+        {"text": "What deployment approach does the Aurora Migration Plan use?",
+         "answer": "Blue Green Deployment", "gold": ["hs1"], "kind": "single"},
+        {"text": "What schedule does the Weekend Support Rotation use?",
+         "answer": "Follow Sun Schedule", "gold": ["hs2"], "kind": "single"},
+        {"text": "Which vendor won the Quantum Computing Procurement?",
+         "answer": "Quantum Computing Procurement", "gold": [],
+         "kind": "negative"},
+    ]
+    return docs, questions
+
+
+HARD_DOCUMENTS, HARD_QUESTIONS = _build_hard_set()

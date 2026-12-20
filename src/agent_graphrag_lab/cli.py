@@ -2,14 +2,17 @@
 from __future__ import annotations
 import sys
 from .agent import ask
-from .benchmark import format_benchmark, run_benchmark
+from .benchmark import format_benchmark, run_benchmark, run_hard_benchmark
 from .prompts import RESEARCHER_SYSTEM_PROMPT
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = argv if argv is not None else sys.argv[1:]
     if argv and argv[0] == "benchmark":
+        print("Standard set:")
         print(format_benchmark(run_benchmark()))
+        print("\nHard set (vocabulary trap):")
+        print(format_benchmark(run_hard_benchmark()))
         return 0
     question = " ".join(argv) or \
         "Which account decision changed because of what the Q3 Churn Study found?"
@@ -22,6 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Paths: {ans.paths}")
     print("\n=== Baseline vs GraphRAG ===")
     print(format_benchmark(run_benchmark()))
+    print("\n=== Hard set: where similarity search fails ===")
+    print(format_benchmark(run_hard_benchmark()))
     return 0
 
 

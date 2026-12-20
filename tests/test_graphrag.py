@@ -3,7 +3,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from agent_graphrag_lab.agent import ResearcherAgent, SharedContext, ask
-from agent_graphrag_lab.benchmark import run_benchmark
+from agent_graphrag_lab.benchmark import run_benchmark, run_hard_benchmark
 from agent_graphrag_lab.corpus import DOCUMENTS
 from agent_graphrag_lab.extraction import build_graph, extract_relationships
 from agent_graphrag_lab.guardrails import check_scope, screen_text, validate_answer_citations
@@ -54,6 +54,20 @@ class TestBenchmark(unittest.TestCase):
         b = run_benchmark()
         self.assertGreater(b["multi_hop"]["graph"]["answer_rate"],
                            b["multi_hop"]["chunk"]["answer_rate"])
+
+    def test_hard_set_traditional_fails_graph_works(self):
+        b = run_hard_benchmark()
+        # Vocabulary trap: topical distractors fill the chunk budget.
+        self.assertEqual(b["multi_hop"]["chunk"]["answer_rate"], 0.0)
+        self.assertEqual(b["multi_hop"]["graph"]["answer_rate"], 1.0)
+        self.assertEqual(b["multi_hop"]["graph"]["gold_recall"], 1.0)
+        # Controls still honest: graph adds nothing single-hop,
+        # negative stays not found for both.
+        self.assertEqual(b["single_hop"]["chunk"]["answer_rate"], 1.0)
+        self.assertEqual(b["single_hop"]["graph"]["answer_rate"], 1.0)
+        neg = [r for r in b["rows"] if r["kind"] == "negative"][0]
+        self.assertFalse(neg["chunk"]["answer_found"])
+        self.assertFalse(neg["graph"]["answer_found"])
 
     def test_single_hop_reported(self):
         b = run_benchmark()
