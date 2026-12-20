@@ -108,3 +108,26 @@ class TestAgents(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestAppAPI(unittest.TestCase):
+    def test_from_texts_ask_and_compare(self):
+        from agent_graphrag_lab import GraphRAGApp
+        app = GraphRAGApp.from_texts({
+            "a": "Pricing Experiment Results influenced Enterprise Discount Policy.",
+            "b": "Enterprise Discount Policy approved Strategic Account Exceptions.",
+        })
+        ans = app.ask("What exception path exists because of the Pricing Experiment Results?")
+        self.assertIn("b", ans.citations)
+        self.assertEqual(set(app.compare("discount policy")), {"chunk", "graph"})
+        self.assertIn("Strategic Account Exceptions", app.entities)
+
+    def test_from_records_and_validation(self):
+        from agent_graphrag_lab import GraphRAGApp
+        app = GraphRAGApp.from_records([{"id": "x", "text": "Alpha Beta uses Gamma Delta."}])
+        self.assertTrue(app.documents)
+        with self.assertRaises(ValueError):
+            GraphRAGApp.from_texts({})
+        with self.assertRaises(ValueError):
+            GraphRAGApp.from_records([{"id": "x", "text": "A B uses C D."},
+                                      {"id": "x", "text": "E F uses G H."}])
